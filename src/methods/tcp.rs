@@ -43,4 +43,59 @@ pub fn run(domain: &str) -> MethodOutcome {
 
         let mut buf = [0u8; 5];
         if let Ok(_) = stream.read_exact(&mut buf) {
-            if
+            if buf[0] == 0x16 {
+                return MethodOutcome {
+                    success: true,
+                    detail: format!("TCP split@{} başarılı", split_at),
+                };
+            }
+        }
+    }
+
+    MethodOutcome {
+        success: false,
+        detail: "Tüm split noktaları başarısız".into(),
+    }
+}
+
+fn build_minimal_hello(sni: &str) -> Vec<u8> {
+    let sni_bytes = sni.as_bytes();
+    let sni_len = sni_bytes.len();
+
+    let mut sni_ext = Vec::new();
+    sni_ext.extend_from_slice(&((sni_len + 5) as u16).to_be_bytes());
+    sni_ext.extend_from_slice(&0x0000u16.to_be_bytes());
+    sni_ext.extend_from_slice(&((sni_len + 3) as u16).to_be_bytes());
+    sni_ext.push(0x00);
+    sni_ext.extend_from_slice(&(sni_len as u16).to_be_bytes());
+    sni_ext.extend_from_slice(sni_bytes);
+
+    let mut ext = Vec::new();
+    ext.extend_from_slice(&[0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04]);
+    ext.extend_from_slice(&sni_ext);
+
+    let mut body = Vec::new();
+    body.extend_from_slice(&[0x03, 0x03]);
+    body.extend_from_slice(&[0u8; 32]);
+    body.push(0x00);
+    body.extend_from_slice(&[0x00, 0x02, 0x13, 0x01]);
+    body.push(0x01);
+    body.push(0x00);
+    body.extend_from_slice(&(ext.len() as u16).to_be_bytes());
+    body.extend_from_slice(&ext);
+
+    let mut hs = Vec::new();
+    hs.push(0x01);
+    let l = body.len();
+    hs.push(((l >> 16) & 0xff) as u8);
+    hs.push(((l >> 8) & 0xff) as u8);
+    hs.push((l & 0xff) as u8);
+    hs.extend_from_slice(&body);
+
+    let mut rec = Vec::new();
+    rec.push(0x16);
+    rec.extend_from_slice(&[0x03, 0x01]);
+    rec.extend_from_slice(&(hs.len() as u16).to_be_bytes());
+    rec.extend_from_slice(&hs);
+    rec
+}
