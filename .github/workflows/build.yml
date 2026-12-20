@@ -1,0 +1,68 @@
+name: Build MEBR
+
+on:
+  workflow_dispatch:   # Sadece manuel tetikleme
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Check logo.ico
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "logo.ico")) {
+            Write-Error "logo.ico bulunamadı! Ana dizine koy."
+            exit 1
+          }
+          Write-Host "✅ logo.ico bulundu ($( (Get-Item logo.ico).Length ) byte)"
+
+      - name: Build (release)
+        run: cargo build --release --verbose
+
+      - name: Strip & Info
+        shell: pwsh
+        run: |
+          $exe = "target\release\mebr.exe"
+          if (Test-Path $exe) {
+            $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+            Write-Host "✅ $exe ($size MB)"
+          } else {
+            Write-Error "mebr.exe üretilemedi!"
+            exit 1
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mebr-windows-x64
+          path: |
+            target/release/mebr.exe
+            README.md
+          retention-days: 30
