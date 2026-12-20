@@ -34,35 +34,105 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Check logo.ico
+      - name: Check logo.ico & LICENSE & README
         shell: pwsh
         run: |
-          if (-not (Test-Path "logo.ico")) {
-            Write-Error "logo.ico bulunamadı! Ana dizine koy."
+          $missing = @()
+          foreach ($f in @("logo.ico", "LICENSE", "README.md", "installer.iss")) {
+            if (-not (Test-Path $f)) { $missing += $f }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Error "Eksik dosyalar: $($missing -join ', ')"
             exit 1
           }
-          Write-Host "✅ logo.ico bulundu ($( (Get-Item logo.ico).Length ) byte)"
+          Write-Host "✅ Tüm gerekli dosyalar mevcut"
 
-      - name: Build (release)
+      - name: Extract version from Cargo.toml
+        id: version
+        shell: pwsh
+        run: |
+          $cargo = Get-Content Cargo.toml -Raw
+          if ($cargo -match 'version\s*=\s*"([^"]+)"') {
+            $v = $Matches[1]
+            Write-Host "📦 Sürüm: $v"
+            "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Error "Cargo.toml'da sürüm bulunamadı!"
+            exit 1
+          }
+
+      - name: Build Rust (release)
         run: cargo build --release --verbose
 
-      - name: Strip & Info
+      - name: Check mebr.exe
         shell: pwsh
         run: |
           $exe = "target\release\mebr.exe"
-          if (Test-Path $exe) {
-            $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
-            Write-Host "✅ $exe ($size MB)"
-          } else {
+          if (-not (Test-Path $exe)) {
             Write-Error "mebr.exe üretilemedi!"
             exit 1
           }
+          $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+          Write-Host "✅ mebr.exe ($size MB)"
 
-      - name: Upload artifact
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Installer (MEBR.exe)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Write-Error "Inno Setup bulunamadı!"
+            exit 1
+          }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "ISCC başarısız!"
+            exit 1
+          }
+
+      - name: Check installer
+        shell: pwsh
+        run: |
+          $installer = "dist\MEBR.exe"
+          if (-not (Test-Path $installer)) {
+            Write-Error "MEBR.exe (installer) üretilemedi!"
+            Get-ChildItem dist\ -ErrorAction SilentlyContinue
+            exit 1
+          }
+          $size = [math]::Round((Get-Item $installer).Length / 1MB, 2)
+          Write-Host "✅ dist\MEBR.exe ($size MB)"
+
+      - name: Generate SHA256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist\MEBR.exe -Algorithm SHA256).Hash
+          "$hash  MEBR.exe" | Out-File -FilePath dist\MEBR.exe.sha256 -Encoding ascii
+          Write-Host "🔐 SHA256: $hash"
+
+      - name: Upload Installer
         uses: actions/upload-artifact@v4
         with:
-          name: mebr-windows-x64
+          name: MEBR-Installer-v${{ steps.version.outputs.version }}
           path: |
-            target/release/mebr.exe
-            README.md
+            dist/MEBR.exe
+            dist/MEBR.exe.sha256
           retention-days: 30
+
+      - name: Upload Portable (mebr.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEBR-Portable-v${{ steps.version.outputs.version }}
+          path: target/release/mebr.exe
+          retention-days: 30
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            dist/
+            target/release/build/
+          retention-days: 7
