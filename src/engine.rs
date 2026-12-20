@@ -19,6 +19,7 @@ pub struct MethodInfo {
     pub duration_ms: u128,
 }
 
+#[derive(Clone)]
 pub enum EngineStatus {
     Idle,
     Running,
@@ -31,7 +32,6 @@ pub struct Engine {
     status: EngineStatus,
     tx: Option<Sender<Progress>>,
     rx: Option<Receiver<Progress>>,
-    changes: Vec<methods::AppliedChange>,
 }
 
 #[derive(Debug)]
@@ -61,7 +61,6 @@ impl Engine {
             status: EngineStatus::Idle,
             tx: None,
             rx: None,
-            changes: Vec::new(),
         }
     }
 
@@ -76,7 +75,6 @@ impl Engine {
             m.duration_ms = 0;
         }
         self.status = EngineStatus::Idle;
-        self.changes.clear();
     }
 
     pub fn start(&mut self, domain: String) {
@@ -113,7 +111,6 @@ impl Engine {
         });
     }
 
-    /// Arka plan thread'inden gelen güncellemeleri işle
     pub fn poll(&mut self) -> bool {
         let mut changed = false;
         if let Some(rx) = &self.rx {
@@ -127,10 +124,20 @@ impl Engine {
             }
         }
 
-        // Tüm yöntemler tamamlandı mı?
-        if self.running && self.methods.iter().all(|m| m.state != MethodState::Pending && m.state != MethodState::Running) {
-            let ok = self.methods.iter().filter(|m| m.state == MethodState::Success).count();
-            self.status = EngineStatus::Done { ok, total: self.methods.len() };
+        if self.running
+            && self.methods.iter().all(|m| {
+                m.state != MethodState::Pending && m.state != MethodState::Running
+            })
+        {
+            let ok = self
+                .methods
+                .iter()
+                .filter(|m| m.state == MethodState::Success)
+                .count();
+            self.status = EngineStatus::Done {
+                ok,
+                total: self.methods.len(),
+            };
             self.running = false;
             changed = true;
         }
@@ -143,7 +150,6 @@ impl Engine {
     }
 
     pub fn revert(&mut self) {
-        // Uygulanan değişiklikleri geri al
         methods::revert_all();
         self.reset();
     }
