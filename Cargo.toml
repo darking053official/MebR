@@ -1,7 +1,7 @@
 [package]
 name = "mebr"
 version = "0.0.1"
-edition = "2021"          # ← 2026 değil, 2021
+edition = "2021"
 
 [dependencies]
 # Görsel
@@ -11,15 +11,12 @@ image = { version = "0.25", features = ["ico", "png"] }
 eframe = { version = "0.29", features = ["default", "persistence"] }
 egui = "0.29"
 
-# Serde (DoH/Hosts JSON parse için)
-serde = { version = "1", features = ["derive"] }   # ← EKLENDİ
-serde_json = "1"                                    # ← EKLENDİ
-
-# Sistem tepsisi
-tray-icon = "0.19"
+# Serde
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # Async / HTTP
-reqwest = { version = "0.12", features = ["rustls-tls", "blocking"] }
+reqwest = { version = "0.12", features = ["rustls-tls", "blocking", "json"] }
 tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26"
 rustls = "0.23"
@@ -47,3 +44,6 @@ opt-level = "z"
 lto = true
 strip = true
 panic = "abort"
+
+[lints.rust]
+unused_dependencies = "allow"
