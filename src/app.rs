@@ -1,4 +1,4 @@
-use crate::engine::{Engine, EngineStatus, MethodState};
+use crate::engine::{Engine, EngineStatus};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,22 +11,16 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        let engine = Arc::new(Mutex::new(Engine::new()));
-
-        // Tray başlat
-        let _ = crate::tray::start(engine.clone());
-
-        Self {
+    pub fn new(_cc: &eframe::CreationContext<'_>) -> Box<dyn eframe::App> {
+        Box::new(Self {
             domain: "eba.gov.tr".into(),
-            engine,
+            engine: Arc::new(Mutex::new(Engine::new())),
             auto_revert: true,
             status_text: "Hazır".into(),
             show_settings: false,
-        }
+        })
     }
 
-    /// "Engeli Aç" butonuna basıldığında
     pub fn start_unlock(&mut self) {
         let domain = self.domain.clone();
         let engine = self.engine.clone();
@@ -42,7 +36,6 @@ impl App {
         self.status_text = "Deneniyor...".into();
     }
 
-    /// Engelleri geri al
     pub fn revert_all(&mut self) {
         let engine = self.engine.clone();
         std::thread::spawn(move || {
@@ -52,11 +45,10 @@ impl App {
         self.status_text = "Geri alındı".into();
     }
 
-    /// Her frame'de durumu güncelle
     pub fn tick(&mut self, ctx: &eframe::egui::Context) {
-        let status = {
+        let (is_running, status) = {
             let e = self.engine.lock().unwrap();
-            e.status_snapshot()
+            (e.is_running(), e.status_snapshot().clone())
         };
 
         match status {
@@ -69,9 +61,7 @@ impl App {
             }
         }
 
-        // Engine çalışıyorsa sürekli repaint
-        let running = self.engine.lock().unwrap().is_running();
-        if running {
+        if is_running {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
     }
