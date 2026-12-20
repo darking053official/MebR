@@ -62,19 +62,15 @@ jobs:
           }
 
       - name: Build Rust (release)
-        run: cargo build --release --verbose
-
-      - name: Check mebr.exe
         shell: pwsh
         run: |
-          $exe = "target\release\mebr.exe"
-          if (-not (Test-Path $exe)) {
-            Write-Error "mebr.exe üretilemedi!"
+           cargo build --release 2>&1 | Tee-Object -FilePath build.log
+           if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== HATALAR ==="
+            Select-String -Path build.log -Pattern "^error" -Context 0,5
             exit 1
-          }
-          $size = [math]::Round((Get-Item $exe).Length / 1MB, 2)
-          Write-Host "✅ mebr.exe ($size MB)"
-
+           }
+ 
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
 
