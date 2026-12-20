@@ -4,45 +4,46 @@ use eframe::egui;
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Engine poll
         self.engine.lock().unwrap().poll();
         self.tick(ctx);
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.add_space(8.0);
 
-            // Başlık
             ui.horizontal(|ui| {
-                ui.heading("🔓 MEB Engel Açıcı");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("⚙").clicked() {
-                        self.show_settings = !self.show_settings;
-                    }
-                });
+                ui.heading("🔓 MEBR");
+                ui.label(
+                    egui::RichText::new("Engelsiz Erişim")
+                        .size(12.0)
+                        .color(egui::Color32::GRAY),
+                );
             });
 
             ui.add_space(4.0);
             ui.separator();
             ui.add_space(12.0);
 
-            // Domain girişi
             ui.horizontal(|ui| {
                 ui.label("Test domain:");
+                let running = self.engine.lock().unwrap().is_running();
                 ui.add_enabled(
-                    !self.engine.lock().unwrap().is_running(),
+                    !running,
                     egui::TextEdit::singleline(&mut self.domain).desired_width(260.0),
                 );
             });
 
             ui.add_space(16.0);
 
-            // Ana buton
             let running = self.engine.lock().unwrap().is_running();
-            let btn_text = if running { "⏳ Deneniyor..." } else { "🚀 Engeli Aç" };
+            let btn_text = if running {
+                "⏳ Deneniyor..."
+            } else {
+                "🚀 Engeli Aç"
+            };
 
             ui.vertical_centered(|ui| {
                 let btn = egui::Button::new(
-                    egui::RichText::new(btn_text).size(18.0).strong()
+                    egui::RichText::new(btn_text).size(18.0).strong(),
                 )
                 .min_size(egui::vec2(260.0, 52.0))
                 .fill(if running {
@@ -58,7 +59,6 @@ impl eframe::App for App {
 
             ui.add_space(16.0);
 
-            // Yöntem listesi
             egui::ScrollArea::vertical()
                 .max_height(320.0)
                 .show(ui, |ui| {
@@ -71,8 +71,12 @@ impl eframe::App for App {
                         let (icon, color) = match m.state {
                             MethodState::Pending => ("○", egui::Color32::GRAY),
                             MethodState::Running => ("◐", egui::Color32::YELLOW),
-                            MethodState::Success => ("✓", egui::Color32::from_rgb(76, 175, 80)),
-                            MethodState::Failed => ("✗", egui::Color32::from_rgb(244, 67, 54)),
+                            MethodState::Success => {
+                                ("✓", egui::Color32::from_rgb(76, 175, 80))
+                            }
+                            MethodState::Failed => {
+                                ("✗", egui::Color32::from_rgb(244, 67, 54))
+                            }
                         };
 
                         egui::Frame::none()
@@ -81,23 +85,36 @@ impl eframe::App for App {
                             .rounding(4.0)
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.colored_label(color, egui::RichText::new(icon).size(18.0));
-                                    ui.strong(&m.name);
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if m.duration_ms > 0 {
-                                            ui.label(
-                                                egui::RichText::new(format!("{}ms", m.duration_ms))
-                                                    .color(egui::Color32::GRAY)
-                                            );
-                                        }
-                                    });
+                                    ui.colored_label(
+                                        color,
+                                        egui::RichText::new(icon).size(18.0),
+                                    );
+                                    ui.strong(m.name);
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(
+                                            egui::Align::Center,
+                                        ),
+                                        |ui| {
+                                            if m.duration_ms > 0 {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "{}ms",
+                                                        m.duration_ms
+                                                    ))
+                                                    .color(egui::Color32::GRAY),
+                                                );
+                                            }
+                                        },
+                                    );
                                 });
                                 if !m.detail.is_empty() {
                                     ui.add_space(2.0);
                                     ui.label(
                                         egui::RichText::new(&m.detail)
                                             .size(12.0)
-                                            .color(egui::Color32::from_rgb(180, 180, 180))
+                                            .color(egui::Color32::from_rgb(
+                                                180, 180, 180,
+                                            )),
                                     );
                                 }
                             });
@@ -108,7 +125,6 @@ impl eframe::App for App {
             ui.add_space(12.0);
             ui.separator();
 
-            // Alt bar
             ui.horizontal(|ui| {
                 ui.label(&self.status_text);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -118,7 +134,6 @@ impl eframe::App for App {
                 });
             });
 
-            // Ayarlar penceresi
             if self.show_settings {
                 egui::Window::new("Ayarlar")
                     .open(&mut self.show_settings)
