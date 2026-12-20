@@ -78,15 +78,7 @@ jobs:
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            Write-Error "Inno Setup bulunamadı!"
-            exit 1
-          }
-          & $iscc installer.iss
-          if ($LASTEXITCODE -ne 0) {
-            Write-Error "ISCC başarısız!"
-            exit 1
-          }
+          & $iscc /DMyAppVersion=${{ steps.version.outputs.version }} installer.iss
 
       - name: Check installer
         shell: pwsh
