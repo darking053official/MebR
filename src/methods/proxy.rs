@@ -4,8 +4,13 @@ use winreg::RegKey;
 
 pub fn run(_domain: &str) -> MethodOutcome {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let Ok(k) = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings") else {
-        return MethodOutcome { success: false, detail: "Registry okunamadı".into() };
+    let Ok(k) = hkcu
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings")
+    else {
+        return MethodOutcome {
+            success: false,
+            detail: "Registry okunamadı".into(),
+        };
     };
 
     let enabled: u32 = k.get_value("ProxyEnable").unwrap_or(0);
