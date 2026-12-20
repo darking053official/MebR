@@ -6,6 +6,7 @@ struct DohResp {
     #[serde(rename = "Answer")]
     answer: Option<Vec<DohAnswer>>,
 }
+
 #[derive(Deserialize)]
 struct DohAnswer {
     #[serde(rename = "type")]
@@ -24,7 +25,10 @@ pub fn run(domain: &str) -> MethodOutcome {
         .build();
 
     let Ok(client) = client else {
-        return MethodOutcome { success: false, detail: "HTTP istemci kurulamadı".into() };
+        return MethodOutcome {
+            success: false,
+            detail: "HTTP istemci kurulamadı".into(),
+        };
     };
 
     let resp = client
@@ -35,13 +39,18 @@ pub fn run(domain: &str) -> MethodOutcome {
 
     match resp {
         Ok(r) => {
-            let ips: Vec<_> = r.answer.unwrap_or_default()
+            let ips: Vec<_> = r
+                .answer
+                .unwrap_or_default()
                 .into_iter()
                 .filter(|a| a.rtype == 1)
                 .map(|a| a.data)
                 .collect();
             if ips.is_empty() {
-                MethodOutcome { success: false, detail: "IP bulunamadı".into() }
+                MethodOutcome {
+                    success: false,
+                    detail: "IP bulunamadı".into(),
+                }
             } else {
                 MethodOutcome {
                     success: true,
@@ -49,6 +58,9 @@ pub fn run(domain: &str) -> MethodOutcome {
                 }
             }
         }
-        Err(e) => MethodOutcome { success: false, detail: format!("Hata: {}", e) },
+        Err(e) => MethodOutcome {
+            success: false,
+            detail: format!("Hata: {}", e),
+        },
     }
 }
