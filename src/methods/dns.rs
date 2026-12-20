@@ -4,9 +4,11 @@ use winreg::RegKey;
 
 fn active_guid() -> Option<String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let net = hklm.open_subkey(
-        r"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}"
-    ).ok()?;
+    let net = hklm
+        .open_subkey(
+            r"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}",
+        )
+        .ok()?;
     for guid in net.enum_keys().filter_map(|k| k.ok()) {
         if let Ok(conn) = net.open_subkey(format!(r"{}\Connection", guid)) {
             let name: String = conn.get_value("Name").unwrap_or_default();
@@ -28,20 +30,28 @@ pub fn run(domain: &str) -> MethodOutcome {
 
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let Ok(iface) = hklm.open_subkey_with_flags(
-        format!(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{}", guid),
+        format!(
+            r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{}",
+            guid
+        ),
         KEY_WRITE,
     ) else {
-        return MethodOutcome { success: false, detail: "Registry açılamadı".into() };
+        return MethodOutcome {
+            success: false,
+            detail: "Registry açılamadı".into(),
+        };
     };
 
     let _ = iface.set_value("NameServer", &"1.1.1.1,8.8.8.8");
     let _ = iface.set_value("EnableDHCP", &0u32);
 
-    let _ = std::process::Command::new("ipconfig").arg("/flushdns").output();
+    let _ = std::process::Command::new("ipconfig")
+        .arg("/flushdns")
+        .output();
 
-    // Test: nslookup
     if let Ok(out) = std::process::Command::new("nslookup")
-        .args([domain, "1.1.1.1"]).output()
+        .args([domain, "1.1.1.1"])
+        .output()
     {
         let s = String::from_utf8_lossy(&out.stdout);
         if !s.contains("***") && s.contains("Address") {
@@ -62,12 +72,17 @@ pub fn revert() {
     if let Some(guid) = active_guid() {
         let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
         if let Ok(iface) = hklm.open_subkey_with_flags(
-            format!(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{}", guid),
+            format!(
+                r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{}",
+                guid
+            ),
             KEY_WRITE,
         ) {
             let _ = iface.set_value("NameServer", &"");
             let _ = iface.set_value("EnableDHCP", &1u32);
-            let _ = std::process::Command::new("ipconfig").arg("/flushdns").output();
+            let _ = std::process::Command::new("ipconfig")
+                .arg("/flushdns")
+                .output();
         }
     }
 }
