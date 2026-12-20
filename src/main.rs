@@ -25,12 +25,12 @@ fn main() -> anyhow::Result<()> {
             theme::apply(&cc.egui_ctx);
             Box::new(app::App::new(cc))
         }),
-    )?;
+    )
+    .map_err(|e| anyhow::anyhow!("eframe hatası: {}", e))?;
 
     Ok(())
 }
 
-/// logo.ico'dan pencere ikonu üret
 fn load_icon() -> eframe::egui::IconData {
     let bytes = include_bytes!("../logo.ico");
     let img = image::load_from_memory(bytes)
