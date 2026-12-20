@@ -1,5 +1,5 @@
 use super::MethodOutcome;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::TcpStream;
 
 pub fn run(domain: &str) -> MethodOutcome {
@@ -8,36 +8,59 @@ pub fn run(domain: &str) -> MethodOutcome {
         .and_then(|mut it| it.next())
     {
         Some(a) => a,
-        None => return MethodOutcome { success: false, detail: "DNS çözülemedi".into() },
+        None => {
+            return MethodOutcome {
+                success: false,
+                detail: "DNS çözülemedi".into(),
+            }
+        }
     };
 
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(5)) else {
-        return MethodOutcome { success: false, detail: "TCP bağlantı kurulamadı".into() };
+    let Ok(mut stream) =
+        TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(5))
+    else {
+        return MethodOutcome {
+            success: false,
+            detail: "TCP bağlantı kurulamadı".into(),
+        };
     };
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
 
-    // ClientHello üret
     let hello = build_client_hello(domain);
     let split = find_sni_split(&hello);
     let (p1, p2) = hello.split_at(split);
 
-    if stream.write_all(p1).is_err() { return MethodOutcome { success: false, detail: "Yazma hatası (1)".into() }; }
+    if stream.write_all(p1).is_err() {
+        return MethodOutcome {
+            success: false,
+            detail: "Yazma hatası (1)".into(),
+        };
+    }
     let _ = stream.flush();
     std::thread::sleep(std::time::Duration::from_millis(50));
-    if stream.write_all(p2).is_err() { return MethodOutcome { success: false, detail: "Yazma hatası (2)".into() }; }
+    if stream.write_all(p2).is_err() {
+        return MethodOutcome {
+            success: false,
+            detail: "Yazma hatası (2)".into(),
+        };
+    }
     let _ = stream.flush();
 
-    // Yanıt bekle
-    use std::io::Read;
     let mut buf = [0u8; 5];
     match stream.read_exact(&mut buf) {
         Ok(_) if buf[0] == 0x16 => MethodOutcome {
             success: true,
             detail: "TLS handshake başladı (SNI parçalı)".into(),
         },
-        Ok(_) => MethodOutcome { success: false, detail: format!("TLS değil: {:?}", buf) },
-        Err(e) => MethodOutcome { success: false, detail: format!("Yanıt yok: {}", e) },
+        Ok(_) => MethodOutcome {
+            success: false,
+            detail: format!("TLS değil: {:?}", buf),
+        },
+        Err(e) => MethodOutcome {
+            success: false,
+            detail: format!("Yanıt yok: {}", e),
+        },
     }
 }
 
@@ -80,7 +103,6 @@ fn build_client_hello(sni: &str) -> Vec<u8> {
     rec.extend_from_slice(&[0x03, 0x01]);
     rec.extend_from_slice(&(hs.len() as u16).to_be_bytes());
     rec.extend_from_slice(&hs);
-
     rec
 }
 
