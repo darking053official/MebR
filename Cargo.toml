@@ -1,15 +1,21 @@
 [package]
 name = "mebr"
 version = "0.0.1"
-edition = "2021"
+edition = "2021"          # ← 2026 değil, 2021
 
 [dependencies]
+# Görsel
 image = { version = "0.25", features = ["ico", "png"] }
+
+# GUI
 eframe = { version = "0.29", features = ["default", "persistence"] }
 egui = "0.29"
-egui_extras = "0.29"
 
-# Sistem tepsisi (Windows)
+# Serde (DoH/Hosts JSON parse için)
+serde = { version = "1", features = ["derive"] }   # ← EKLENDİ
+serde_json = "1"                                    # ← EKLENDİ
+
+# Sistem tepsisi
 tray-icon = "0.19"
 
 # Async / HTTP
