@@ -1,0 +1,64 @@
+name: Build & Release MEBR
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release sürümü (boş bırak = sadece build)'
+        required: false
+        default: ''
+      create_release:
+        description: 'Release oluştur?'
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check logo.ico
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "logo.ico")) { Write-Error "logo.ico yok"; exit 1 }
+
+      - name: Build
+        run: cargo build --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mebr-windows-x64
+          path: target/release/mebr.exe
+          retention-days: 30
+
+  release:
+    needs: build
+    if: inputs.create_release == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mebr-windows-x64
+
+      - name: Rename
+        run: mv mebr.exe MEBR.exe
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version != '' && inputs.version || format('manual-{0}', github.run_number) }}
+          name: MEBR ${{ inputs.version }}
+          files: MEBR.exe
+          generate_release_notes: true
