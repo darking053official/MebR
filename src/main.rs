@@ -23,7 +23,7 @@ fn main() -> anyhow::Result<()> {
         options,
         Box::new(|cc| {
             theme::apply(&cc.egui_ctx);
-            app::App::new(cc)          // Box::new yok — App::new zaten Box dönüyor
+            Ok(app::App::new(cc))          // ← Ok() ile sar
         }),
     )
     .map_err(|e| anyhow::anyhow!("eframe hatası: {}", e))?;
